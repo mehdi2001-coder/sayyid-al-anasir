@@ -430,6 +430,11 @@ $('go').onclick = async () => {
 };
 $('nocam').onclick = () => { audio(); enter('pointer'); };
 $('exit').onclick = leave;
+// Full screen. iPhones have no such API for pages, so the button only shows where it works.
+const root = document.documentElement, fsNow = () => document.fullscreenElement || document.webkitFullscreenElement;
+if (root.requestFullscreen || root.webkitRequestFullscreen) for (const b of document.querySelectorAll('.fs')) { b.hidden = false; b.onclick = async () => {
+  try { await (fsNow() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' })); } catch (e) { console.warn(e); } }; }
+for (const k of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(k, () => { const on = !!fsNow(); document.body.classList.toggle('full', on); document.querySelectorAll('.fs').forEach(b => { b.setAttribute('aria-label', on ? 'خرج من الشاشة الكاملة' : 'الشاشة كاملة'); const t = b.querySelector('span'); if (t) t.textContent = on ? 'صغر الشاشة' : 'الشاشة كاملة'; }); });
 $('chal').onclick = () => run ? stopRun() : startRun(); $('again').onclick = () => { $('end').hidden = true; isBody() ? readyFight() : startRun(); }; $('free').onclick = () => { $('end').hidden = true; if (isBody()) leave(); };
 $('ready').onclick = () => readyFight();
 const GAMES = { free: ['لعب حر', 'قدام الكاميرا بيديك'], targets: ['60 ثانية', 'ضرب الأهداف بيديك'], duel: ['قتال بجوج', 'جوج لاعبين، الجسم كامل'], shadow: ['ضد الخيال', 'أربعة ديال الخصوم'], survive: ['الصمود', 'تفادى وصد الضربات'] };

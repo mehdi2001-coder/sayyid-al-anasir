@@ -5,6 +5,7 @@
 <title>سيّد العناصر</title>
 <meta name="claude:search" content="A motion-controlled camera game in Moroccan Arabic about bending water, fire, earth and air. Players use bare hands up close, or their whole body: a two-person duel with health bars, a ladder of shadow opponents, a survival mode, a 60 second target game and free play. Punch to throw, hold an arm out for a jet, raise both arms for a stone, ice, fire or wind wall. Full-screen live video over a dusk lake start screen, with synthesised sound. An elemental fighting game similar to Avatar.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#fff6ea;--dark:#0c2a2c;--water:#9fe3ee;--fire:#ff7a2f}
@@ -39,6 +40,8 @@ li b{color:var(--water)}
 #top{position:fixed;top:max(12px,env(safe-area-inset-top));inset-inline:12px;display:flex;justify-content:space-between;gap:8px}
 #top div{display:flex;gap:8px}
 #top .ic{width:46px;padding:0}
+.fs .out,.full .fs .in{display:none}.full .fs .out{display:inline}
+#fs0{align-self:flex-end;flex:none}
 #score{font:400 34px/46px Lalezar,Tajawal,sans-serif;text-shadow:0 2px 6px #000a;gap:18px!important}
 #hint{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 64px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);text-align:center;background:#0c2a2cd9;padding:9px 18px;border-radius:20px;margin:0;pointer-events:none}
 .ring{position:fixed;left:0;top:0;width:92px;height:92px;margin:-46px;border-radius:50%;border:3px dashed #fff;pointer-events:none}
@@ -59,8 +62,8 @@ li b{color:var(--water)}
 #ft{font:400 38px/1 Lalezar,Tajawal,sans-serif;min-width:52px;text-align:center}
 #banner{position:fixed;inset:0;margin:0;display:grid;place-content:center;text-align:center;font:400 clamp(56px,14vw,128px)/1.05 Lalezar,Tajawal,sans-serif;text-shadow:0 4px 0 #0c2a2c,0 0 30px #0c2a2c;pointer-events:none;padding:16px}
 #ready{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 96px);background:var(--fire);color:#2a0d00;font-size:20px;min-height:56px;border-radius:28px;padding:0 32px}
-@media(max-height:520px){#moves{display:none}#start{gap:8px}h1{font-size:44px}}
-@media(max-width:520px){#top button:not(.ic){padding:0 14px}ul{padding:10px 14px;gap:2px 16px;font-size:15px;line-height:1.4}}
+@media(max-height:520px){#moves{display:none}#start{gap:8px}#fs0{position:absolute;left:max(16px,env(safe-area-inset-left));top:14px}h1{font-size:44px}}
+@media(max-width:520px){#top div{gap:5px}#top .ic{width:42px}#score{position:absolute;top:48px;left:50%;transform:translateX(-50%)}#hint{margin-top:38px}#top button:not(.ic){padding:0 14px}ul{padding:10px 14px;gap:2px 16px;font-size:15px;line-height:1.4}}
 </style>
 </head>
 <body>
@@ -68,6 +71,7 @@ li b{color:var(--water)}
 <video id="v" playsinline muted autoplay></video>
 
 <main id="start">
+  <button class="fs" id="fs0" aria-label="الشاشة كاملة" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg><span>الشاشة كاملة</span></button>
   <header><h1>سيّد العناصر</h1><p>اختار لعبة، حل الكاميرا، والعناصر يتبعوك.</p></header>
   <div id="foot">
     <div id="games" role="group" aria-label="اختار اللعبة"></div>
@@ -82,7 +86,7 @@ li b{color:var(--water)}
   <div id="top">
     <div><button class="ic" id="exit" aria-label="خروج"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><button id="chal">تحدي 60 ثانية</button></div>
     <div id="score" hidden><span id="pts">0</span><span id="clock">60</span></div>
-    <div><button class="ic" id="flip" aria-label="بدل الكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 0 1 14-4l2 2M20 3v5h-5M20 14a8 8 0 0 1-14 4l-2-2M4 21v-5h5"/></svg></button><button class="ic" id="snd" aria-label="الصوت" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button><button class="ic" id="hlp" aria-label="الحركات">؟</button></div>
+    <div><button class="ic fs" id="fs1" aria-label="الشاشة كاملة" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button><button class="ic" id="flip" aria-label="بدل الكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 0 1 14-4l2 2M20 3v5h-5M20 14a8 8 0 0 1-14 4l-2-2M4 21v-5h5"/></svg></button><button class="ic" id="snd" aria-label="الصوت" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button><button class="ic" id="hlp" aria-label="الحركات">؟</button></div>
   </div>
   <p id="hint" role="status" hidden></p>
   <div id="hud" dir="ltr" hidden><div class="side"><span dir="rtl"></span><div class="bar hp"><i></i></div><div class="bar en"><i></i></div><em></em></div><strong id="ft"></strong><div class="side r"><span dir="rtl"></span><div class="bar hp"><i></i></div><div class="bar en"><i></i></div><em></em></div></div>
