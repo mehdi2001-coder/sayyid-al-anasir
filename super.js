@@ -1,7 +1,8 @@
 // Super attacks, the element ring that circles each player (behind and in front), and damage shown on the body.
-const SUPER_BODY = [['ضربة خارقة', 'ملي يعمر العداد الصفر: جمع يديك، ومن بعد هزهم بجوج لفوق.']], SUPER_HAND = [['ضربة خارقة', 'ملي تعمر الحلقة: لصق يديك بجوج، ومن بعد فرقهم بالزربة.']];
+const RING = 'كتدور بيك بوحدها ملي يبان جسمك فالكاميرا، وكتطوال حتى توجد الضربة الخارقة.';
+const SUPER_BODY = [['الحلقة', RING], ['ضربة خارقة', 'ملي يعمر العداد الصفر: جمع يديك، ومن بعد هزهم بجوج لفوق.']], SUPER_HAND = [['الحلقة', RING + ' العنصر ديالها هو ديال يدك اليمنى.'], ['ضربة خارقة', 'ملي تعمر الحلقة: لصق يديك بجوج، ومن بعد فرقهم بالزربة.']];
 const SUPER_NAME = { water: 'تسونامي!', fire: 'تنين النار!', earth: 'زلزال!', air: 'إعصار!' };
-let supers = []; const solo = { i: -1, sup: 0, near: 0, prime: 0, told: false }; // solo: the meter used in hand play
+let supers = []; const solo = { i: -1, sup: 0, near: 0, prime: 0, told: false, far: false }; // solo: the meter used in hand play
 const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
 
 function castSuper(p) {
@@ -9,7 +10,7 @@ function castSuper(p) {
   supers.push({ el: p.el, o: p.i, S, dir: p.dir, x0: p.c.x, y0, cy: p.c.y, x: p.c.x - p.dir * S * 1.5, t: 0, dealt: 0, trail: [], n: 0, foe });
   slow = .55; shake = Math.max(shake, .12); sfx('super_' + p.el, p.c.x); banner(SUPER_NAME[p.el]); const f = fight; if (f) f.flash = T + .9; else soloFlash = T + .9;
 }
-let soloFlash = 0;
+let soloFlash = 0, ringSeen = false; try { ringSeen = !!localStorage.getItem('bend-ring'); } catch {}
 // Damage lands bit by bit while the attack overlaps the rival; a raised wall soaks up most of it and is destroyed.
 function superHit(s, dt, x, y, rate) {
   const total = 34; if (s.o < 0 && run) { run.t.forEach(t => { if (t && Math.abs(t.x - x) < .2) t.hp = 0; }); return; }
@@ -90,6 +91,11 @@ function auras(dt, wat, heat, back, stone, rear) {
   const right = a.on && a.side_ === 'R' ? a : b.on && b.side_ === 'R' ? b : a.on ? a : b, el = right.on ? right.el : elements.R;
   if (a.on && b.on) { const q = Math.hypot(a.tx - b.tx, a.ty - b.ty), size = (a.size + b.size) / 2; if (q < size * 1.5) { s.near += dt; if (s.near > .4 && s.sup >= 1) s.prime = T + 1.1; } else s.near = 0;
     if (s.prime > T && q > size * 3.2) { s.prime = 0; s.told = false; const A = R.aspect(), x = (a.tx + b.tx) / 2, y = (a.ty + b.ty) / 2; castSuper(Object.assign(s, { el, S: .18, c: { x, y }, dir: x < A / 2 ? 1 : -1 })); } }
+  // First-time guidance for the ring, once the hands are found and no other hint is up
+  if (source === 'camera' && maskNow && (a.on || b.on) && T > hintUntil && !run) {
+    if (!spot && !s.far) { s.far = true; say('رجع اللور باش يبان جسمك، والعنصر غادي يدور بيك', 6); }
+    else if (spot && !ringSeen) { ringSeen = true; try { localStorage.setItem('bend-ring', 1); } catch {} say('هاد الحلقة كتطوال بوحدها. ملي تكمل، توجد الضربة الخارقة', 6); }
+  }
   if (spot && maskNow) ring(spot.x, spot.y, spot.r, spot.r * .2, el, s.sup, wat, heat, back, stone, rear, g);
 }
 // Where the player's chest is in hand play, from the cut-out alone.

@@ -410,7 +410,7 @@ function frame(ms) {
 
 // ---------- screens ----------
 const msg = s => $('msg').textContent = s;
-function enter(src) { source = src; state = 'play'; sceneFresh = true; $('start').hidden = true; $('play').hidden = false; hands.forEach(h => { letGo(h); h.on = false; h.o = -1; }); supers = []; solo.sup = 0; spot = null; slow = shake = 0; $('flip').hidden = src !== 'camera'; idle = 0;
+function enter(src) { source = src; state = 'play'; sceneFresh = true; $('start').hidden = true; $('play').hidden = false; hands.forEach(h => { letGo(h); h.on = false; h.o = -1; }); supers = []; solo.sup = 0; solo.far = false; spot = null; slow = shake = 0; $('flip').hidden = src !== 'camera'; idle = 0;
   const b = BODY.includes(game); $('chal').hidden = b; Sound.music(b ? .32 : .2); document.querySelector('[data-hand=R]').hidden = b && game !== 'duel'; paint();
   if (b) return setupFight(); $('dock').hidden = false; if (game === 'targets') return startRun();
   say(src === 'camera' ? 'حل يدك قدام الكاميرا' : 'حرك باش تهز، ورك باش تزير، المسافة للشعاع', 5); }
