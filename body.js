@@ -1,7 +1,7 @@
 // Full-body games: duel for two, shadow ladder, survival. Bodies come from the pose tracker (or from the
 // computer opponent, which produces the same 33 points), and drive the same hands, balls and jets as hand play.
 const FIGHT_MOVES = [['لكم فاتجاه الخصم', 'كترمي كورة.'], ['مد يدك مقادة وثبتها', 'شعاع مستمر.'], ['جمع يديك بجوج', 'كتشحن ضربة كبيرة.'], ['هز يديك بجوج لفوق', 'سور: حجر، جليد، نار ولا ريح.'], ['تحرك ونزل', 'باش تفادى الضربات.']];
-const mkPlayer = i => ({ i, el: 'water', on: false, ai: null, pts: null, S: .18, c: { x: 0, y: 0 }, dir: i ? -1 : 1, hp: 100, en: 100, wins: 0, seen: -9, up: 0, wallT: -9, hitT: -9, soft: 1, err: 0, circles: [] });
+const mkPlayer = i => ({ i, el: 'water', on: false, ai: null, pts: null, S: .18, c: { x: 0, y: 0 }, dir: i ? -1 : 1, hp: 100, en: 100, wins: 0, seen: -9, sup: 0, prime: 0, joinT: 0, marks: [], up: 0, wallT: -9, hitT: -9, soft: 1, err: 0, circles: [] });
 const players = [mkPlayer(0), mkPlayer(1)];
 let fight = null, walls = [];
 const mid = (a, b, k = .5) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -90,8 +90,8 @@ function stepWalls(dt) {
 }
 
 // ---------- damage ----------
-function hurt(p, d, x, y, big) {
-  if (!live()) return; p.hp = Math.max(0, p.hp - d * p.soft); if (big) { p.hitT = T; sfx('hit', x); }
+function hurt(p, d, x, y, big, el) {
+  if (!live()) return; const foe = rival(p); p.sup = Math.min(1, p.sup + d * .011); if (foe) foe.sup = Math.min(1, foe.sup + d * .016); mark(p, d, x, y, el || (foe ? foe.el : 'earth')); p.hp = Math.max(0, p.hp - d * p.soft); if (big) { p.hitT = T; sfx('hit', x); }
 }
 function stepBodies() {
   if (!fight) return;
@@ -99,11 +99,11 @@ function stepBodies() {
     if (!p.on || !p.pts || T - p.seen > .6) continue; const reach = p.S * 3.2, foe = o => o >= 0 && o !== p.i;
     const touch = (q, r = 0) => Math.abs(q.x - p.c.x) < reach && Math.abs(q.y - p.c.y) < reach && p.circles.find(c => Math.hypot(q.x - c.x, q.y - c.y) < c.r + r);
     const bounce = (q, c, e) => { const d = Math.hypot(q.x - c.x, q.y - c.y) || 1e-4, nx = (q.x - c.x) / d, ny = (q.y - c.y) / d, vn = q.vx * nx + q.vy * ny; if (vn < 0) { q.vx -= vn * (1 + e) * nx; q.vy -= vn * (1 + e) * ny; } };
-    for (const q of water) if (q.s === 2 && foe(q.o)) { const c = touch(q); if (c) { const v = Math.hypot(q.vx, q.vy); hurt(p, .062 * Math.min(v, 3) * (c.head ? 1.4 : 1), q.x, q.y); bounce(q, c, .25); q.vy += rnd(.5); q.o = -1; if (v > 1) sfx('splash', q.x); } }
-    for (const q of sparks) if (!q.kind && foe(q.o)) { const c = touch(q); if (c) { hurt(p, .085 * (c.head ? 1.4 : 1), q.x, q.y); bounce(q, c, .2); q.o = -1; if (Math.random() < .08) sfx('hiss', q.x); } }
-    for (const q of airs) if (!q.h && foe(q.o)) { const c = touch(q); if (c) { hurt(p, .068 * (c.head ? 1.4 : 1), q.x, q.y); bounce(q, c, .3); q.o = -1; } }
-    for (const q of rocks) if (!q.pin && q.h < 0 && foe(q.o)) { const c = touch(q, q.r * .7); if (c) { const v = Math.hypot(q.vx, q.vy), d = q.r * q.r * Math.min(v, 3) * 2100 * (c.head ? 1.4 : 1) * (1 + q.heat * .5); hurt(p, d, q.x, q.y, d > 2); bounce(q, c, .35); dust(q.x, q.y, 3); q.o = -1; } }
-    for (const s of shots) if (foe(s.o) && !s.hit) { const c = touch(s, s.r * .6); if (c) { s.hit = true; hurt(p, (5 + s.r * 95) * (c.head ? 1.4 : 1), s.x, s.y, true); } }
+    for (const q of water) if (q.s === 2 && foe(q.o)) { const c = touch(q); if (c) { const v = Math.hypot(q.vx, q.vy); hurt(p, .062 * Math.min(v, 3) * (c.head ? 1.4 : 1), q.x, q.y, false, 'water'); bounce(q, c, .25); q.vy += rnd(.5); q.o = -1; if (v > 1) sfx('splash', q.x); } }
+    for (const q of sparks) if (!q.kind && foe(q.o)) { const c = touch(q); if (c) { hurt(p, .085 * (c.head ? 1.4 : 1), q.x, q.y, false, 'fire'); bounce(q, c, .2); q.o = -1; if (Math.random() < .08) sfx('hiss', q.x); } }
+    for (const q of airs) if (!q.h && foe(q.o)) { const c = touch(q); if (c) { hurt(p, .068 * (c.head ? 1.4 : 1), q.x, q.y, false, 'air'); bounce(q, c, .3); q.o = -1; } }
+    for (const q of rocks) if (!q.pin && q.h < 0 && foe(q.o)) { const c = touch(q, q.r * .7); if (c) { const v = Math.hypot(q.vx, q.vy), d = q.r * q.r * Math.min(v, 3) * 2100 * (c.head ? 1.4 : 1) * (1 + q.heat * .5); hurt(p, d, q.x, q.y, d > 2, 'earth'); bounce(q, c, .35); dust(q.x, q.y, 3); q.o = -1; } }
+    for (const s of shots) if (foe(s.o) && !s.hit) { const c = touch(s, s.r * .6); if (c) { s.hit = true; hurt(p, (5 + s.r * 95) * (c.head ? 1.4 : 1), s.x, s.y, true, s.el); shake = Math.max(shake, .10); } }
   }
 }
 
@@ -130,19 +130,20 @@ function stepAI(p, dt) {
   if (a.act === 'idle' && a.t > a.next && (fight.phase === 'fight')) {
     const threat = shots.some(s => s.o !== p.i && s.o >= 0 && Math.abs(s.x - a.x) < .8) || rocks.some(q => !q.pin && q.h < 0 && q.o >= 0 && q.o !== p.i && Math.abs(q.x - a.x) < .7) || water.filter(q => q.s === 2 && q.o >= 0 && q.o !== p.i && Math.abs(q.x - a.x) < .7).length > 25, k = Math.random();
     a.t = 0; a.next = rnd(.35, .9) * (1.7 - L * .3); p.err = rnd(-1, 1) * (.20 - L * .045);
-    a.act = p.en > 32 && T - p.wallT > 5 && k < (threat ? .35 + L * .12 : .06) ? 'wall' : p.en < 14 ? 'idle' : k > .86 ? 'charge' : k > .68 ? 'jet' : 'punch';
+    a.act = p.sup >= 1 && k < .5 ? 'super' : p.en > 32 && T - p.wallT > 5 && k < (threat ? .35 + L * .12 : .06) ? 'wall' : p.en < 14 ? 'idle' : k > .86 ? 'charge' : k > .68 ? 'jet' : 'punch';
     if (Math.random() < .5) a.tx = clamp(a.home + rnd(-.13, .13), .1, A - .1);
   }
-  const len = { idle: 9e9, punch: .8, jet: 1.5 + L * .2, wall: .75, charge: 1.9 }[a.act]; if (a.t > len) { a.act = 'idle'; a.t = 0; }
+  const len = { idle: 9e9, punch: .8, jet: 1.5 + L * .2, wall: .75, charge: 1.9, super: 1.7 }[a.act]; if (a.t > len) { a.act = 'idle'; a.t = 0; }
   // Body points from the current move
   const down = fight.phase === 'round' && p.hp <= 0 ? .75 : 0, bob = Math.sin(T * 3.1) * S * .03, feet = .06, hy = feet + S * 1.75 * (1 - down * .8) + bob, sy = hy + S * (1 - down * .5), d = p.dir, x = a.x + d * S * .08, P = Array.from({ length: 33 }, () => ({ x, y: sy, v: 1 })), set = (i, X, Y) => P[i] = { x: X, y: Y, v: 1 };
   set(0, x + d * S * .1, sy + S * .52); const sh = [x + d * S * .26, x - d * S * .30]; set(11, sh[0], sy); set(12, sh[1], sy); set(23, a.x + S * .18, hy); set(24, a.x - S * .18, hy); set(25, a.x + S * .36, feet + S * .9); set(26, a.x - S * .36, feet + S * .9); set(27, a.x + S * .42, feet); set(28, a.x - S * .42, feet);
-  const guard = [[x + d * S * .62, sy - S * .22 + bob * 2], [x + d * S * .38, sy - S * .42 - bob * 2]], back = [x - d * S * .45, sy - S * .1], hit = [sh[0] + d * S * 1.14, sy + p.err * .4], high = [[x + S * .4, sy + S * 1.15], [x - S * .4, sy + S * 1.15]], together = [x + d * S * .45, sy - S * .35];
+  const guard = [[x + d * S * .62, sy - S * .22 + bob * 2], [x - d * S * .10, sy - S * .42 - bob * 2]], back = [x - d * S * .45, sy - S * .1], hit = [sh[0] + d * S * 1.14, sy + p.err * .4], high = [[x + S * .4, sy + S * 1.15], [x - S * .4, sy + S * 1.15]], together = [x + d * S * .45, sy - S * .35];
   const lerp = (a, b, k) => { k = clamp(k, 0, 1); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }, strike = t0 => t => t < t0 ? lerp(guard[0], back, t / (t0 * .7)) : t < t0 + .4 ? lerp(back, hit, (t - t0) / .13) : lerp(hit, guard[0], (t - t0 - .4) / .2);
   let w = guard; const t = a.t;
   if (a.act === 'punch') w = [strike(.38)(t), guard[1]]; if (a.act === 'jet') w = [t < .2 ? lerp(guard[0], hit, t / .2) : lerp(hit, guard[0], (t - len + .2) / .2), guard[1]];
   if (a.act === 'wall') w = guard.map((g, i) => t < .5 ? lerp(g, high[i], t / .2) : lerp(high[i], g, (t - .5) / .25));
   if (a.act === 'charge') w = [0, 1].map(i => t < 1.25 ? lerp(guard[i], together, t / .25) : i ? together : t < 1.65 ? lerp(together, hit, (t - 1.25) / .12) : lerp(hit, guard[0], (t - 1.65) / .2));
+  if (a.act === 'super') w = [0, 1].map(i => t < .95 ? lerp(guard[i], together, t / .25) : t < 1.4 ? lerp(together, high[i], (t - .95) / .16) : lerp(high[i], guard[i], (t - 1.4) / .25));
   if (down) w = [[x + d * S * .5, feet + S * .2], [x - d * S * .5, feet + S * .2]];
   w.forEach((q, i) => { const s = [sh[i], sy], l = Math.hypot(q[0] - s[0], q[1] - s[1]), o = Math.sqrt(Math.max(0, (S * .575) ** 2 - l * l / 4)), nx = -(q[1] - s[1]) / (l || 1), ny = (q[0] - s[0]) / (l || 1), k = ny > 0 ? -1 : 1; set(13 + i, (s[0] + q[0]) / 2 + nx * o * k, (s[1] + q[1]) / 2 + ny * o * k); set(15 + i, ...q); set(19 + i, ...q); });
   takeBody(p, P); p.S = S;
@@ -156,14 +157,14 @@ function drawFigures() {
   for (const p of players) {
     if (!p.on || !p.pts || T - p.seen > .6) continue; const t = p.pts, S = p.S * H, c = ELS[p.el].c, hit = T - p.hitT < .18;
     const fy = t[27].v > .4 ? Math.min(t[27].y, t[28].y) : p.c.y - p.S * 2.6; fg.strokeStyle = hit ? '#ff4b30' : c; fg.lineWidth = 4; fg.globalAlpha = .9; fg.beginPath(); fg.ellipse(X(p.c.x), Y(fy) + 4, S * .8, S * .17, 0, 0, TAU); fg.stroke(); fg.globalAlpha = 1;
-    if (!p.ai) { if (hit) for (const q of p.circles) { fg.fillStyle = '#ff4b3055'; fg.beginPath(); fg.arc(X(q.x), Y(q.y), q.r * H, 0, TAU); fg.fill(); } continue; }
+    if (!p.ai) { drawMarks(p); if (hit) for (const q of p.circles) { fg.fillStyle = '#ff4b3055'; fg.beginPath(); fg.arc(X(q.x), Y(q.y), q.r * H, 0, TAU); fg.fill(); } continue; }
     const body = hit ? '#6b2a24' : '#122426', line = (w, col, ...i) => { fg.strokeStyle = col; fg.lineWidth = w; fg.beginPath(); i.forEach((k, n) => fg[n ? 'lineTo' : 'moveTo'](X(t[k].x), Y(t[k].y))); fg.stroke(); };
     for (const [o, col] of [[S * .09, c], [0, body]]) { line(S * .25 + o, col, 12, 14, 16); line(S * .36 + o, col, 24, 26, 28); line(S * .36 + o, col, 23, 25, 27); line(S * .5 + o, col, 11, 12, 24, 23, 11); fg.fillStyle = col; fg.beginPath(); fg.arc(X(t[0].x), Y(t[0].y), S * .31 + o / 2, 0, TAU); fg.fill(); line(S * .25 + o, col, 11, 13, 15); }
     // sash, headband with loose ends, eyes
     const bx = X((t[23].x + t[24].x) / 2), by = Y((t[23].y + t[24].y) / 2), hx = X(t[0].x), hY = Y(t[0].y), f = Math.sin(T * 6) * S * .08; fg.strokeStyle = c; fg.lineWidth = S * .11;
     fg.beginPath(); fg.moveTo(bx - S * .4, by - S * .05); fg.lineTo(bx + S * .4, by - S * .05); fg.stroke(); fg.beginPath(); fg.moveTo(hx + S * .3, hY - S * .12); fg.lineTo(hx - S * .3, hY - S * .12); fg.stroke();
     fg.lineWidth = S * .08; for (const k of [0, .12]) { fg.beginPath(); fg.moveTo(hx - p.dir * S * .3, hY - S * .12); fg.quadraticCurveTo(hx - p.dir * S * .55, hY - S * .1 + f, hx - p.dir * S * .85, hY + S * k - f); fg.stroke(); }
-    fg.fillStyle = '#fff6ea'; for (const k of [.06, .2]) { fg.beginPath(); fg.ellipse(hx + p.dir * S * k, hY + S * .03, S * .035, S * .055, 0, 0, TAU); fg.fill(); }
+    drawMarks(p); fg.fillStyle = '#fff6ea'; for (const k of [.06, .2]) { fg.beginPath(); fg.ellipse(hx + p.dir * S * k, hY + S * .03, S * .035, S * .055, 0, 0, TAU); fg.fill(); }
   }
   return fig;
 }
@@ -184,8 +185,8 @@ function addShadow(level) {
   const me = players[0], p = players[1], A = R.aspect(), S = clamp(me.pts ? me.S : .18, .13, .21), side = me.pts && me.c.x > A / 2 ? .17 : .83; fight.level = level;
   hands[2].on = hands[3].on = false; Object.assign(p, mkPlayer(1), { on: true, el: LADDER[level], S }); p.ai = { level, act: 'idle', t: 0, next: 1, x: A * side, tx: A * side, home: A * side };
 }
-function endFight() { fight = null; walls = []; rocks = rocks.filter(q => !q.pin); players.forEach(p => { p.on = false; p.pts = null; p.ai = null; }); $('hud').hidden = $('ready').hidden = true; banner(''); }
-function newRound() { players.forEach(p => { p.hp = p.en = 100; }); shots = []; fight.phase = 'fight'; fight.t = 0; fight.left = 75; fight.next = 1; sfx('gong'); banner(game === 'duel' ? 'قاتلو!' : 'يلاه!'); fight.flash = T + .8; }
+function endFight() { fight = null; walls = []; supers = []; rocks = rocks.filter(q => !q.pin); players.forEach(p => { p.on = false; p.pts = null; p.ai = null; }); $('hud').hidden = $('ready').hidden = true; banner(''); }
+function newRound() { players.forEach(p => { p.hp = p.en = 100; p.marks = []; p.prime = 0; }); shots = []; supers = []; fight.phase = 'fight'; fight.t = 0; fight.left = 75; fight.next = 1; sfx('gong'); banner(game === 'duel' ? 'قاتلو!' : 'يلاه!'); fight.flash = T + .8; }
 function finish(title, sub) {
   fight.phase = 'over'; fight.t = 0; banner(''); $('res').textContent = title; $('best').textContent = sub + ' هز يديك بجوج لفوق باش تعاود.'; $('free').textContent = 'بدل اللعبة'; $('end').hidden = false; sfx('win');
 }
@@ -199,9 +200,12 @@ function stepFight(dt) {
   const here = hum.filter(p => p.pts && T - p.seen < (F.phase === 'fight' ? 1.2 : .4)), all = here.length === hum.length;
   for (const p of players) {
     if (!p.on) continue; const jets = hands.filter(h => h.on && h.o === p.i && h.pose === 'point').length; p.en = F.phase === 'pick' ? 100 : clamp(p.en + dt * (jets ? -26 * jets : 15), 0, 100);
-    if (F.phase !== 'over' && p.up && T - p.up > .16 && p.en >= 30 && T - p.wallT > 1.3) raiseWall(p);
+    if (F.phase !== 'over' && p.up && T - p.up > .12 && p.prime > T && !supers.some(s => s.o === p.i)) { p.prime = 0; p.wallT = T; castSuper(p); }
+    else if (F.phase !== 'over' && !(p.sup >= 1 && T - p.joinT < 1.2) && p.up && T - p.up > .16 && p.en >= 30 && T - p.wallT > 1.3) raiseWall(p);
     // Both fists together build one bigger ball
     const [a, b] = hands.slice(p.i * 2, p.i * 2 + 2), joined = a.on && b.on && !p.up && dist({ x: a.tx, y: a.ty }, { x: b.tx, y: b.ty }) < p.S * .62;
+    // Super: with the meter full, hold both fists together, then throw both arms up
+    p.join0 ??= T; if (!joined) p.join0 = T; else { p.joinT = T; if (p.sup >= 1 && T - p.join0 > .45 && F.phase !== 'over') { if (p.prime < T) sfx('full', p.c.x); p.prime = T + 1.6; } } if (F.phase === 'pick') p.sup = 1;
     for (const h of [a, b]) if (h.on) { if (joined) { if (h.boost < .05) sfx('charge', h.x); h.boost = Math.min(1, h.boost + dt * .8); } else h.boost = Math.max(0, h.boost - dt * 1.1); }
   }
   if (F.phase === 'pick') players.forEach((p, i) => p.el = elements[i ? 'R' : 'L']);
@@ -211,7 +215,7 @@ function stepFight(dt) {
   else if (F.phase === 'fight') {
     if (F.flash && T > F.flash) { banner(''); F.flash = 0; }
     if (!all) { say('رجع قدام الكاميرا', .3); F.t -= dt; }
-    else if (game === 'survive') { players[0].en = Math.min(100, players[0].en + dt * 6); if ((F.next -= dt) < 0) { hazard(); F.next = Math.max(.55, 1.9 - F.t * .018) * rnd(.8, 1.2); } if (players[0].hp <= 0) { const n = Math.floor(F.t); sfx('ko'); finish(`صمدتي ${n} ثانية`, record('bend-survive', n)); } }
+    else if (game === 'survive') { players[0].en = Math.min(100, players[0].en + dt * 6); players[0].sup = Math.min(1, players[0].sup + dt / 25); if ((F.next -= dt) < 0) { hazard(); F.next = Math.max(.55, 1.9 - F.t * .018) * rnd(.8, 1.2); } if (players[0].hp <= 0) { const n = Math.floor(F.t); sfx('ko'); finish(`صمدتي ${n} ثانية`, record('bend-survive', n)); } }
     else { F.left -= dt; const [a, b] = players; if (a.hp <= 0 || b.hp <= 0 || F.left <= 0) endRound(Math.abs(a.hp - b.hp) < .5 ? null : a.hp < b.hp ? a : b); }
   } else if (F.phase === 'round' && F.t > 3) {
     const w = F.win, goal = game === 'duel' ? 2 : 1;
@@ -224,5 +228,5 @@ function stepFight(dt) {
   } else if (F.phase === 'over' && F.t > 2 && hum.some(p => p.up && T - p.up > 1)) { $('end').hidden = true; readyFight(); return; }
   const bars = !['pick', 'over'].includes(F.phase); $('hud').hidden = !bars; if (!bars) return;
   $('ft').textContent = game === 'survive' ? Math.floor(F.phase === 'fight' ? F.t : 0) : Math.ceil(Math.max(0, F.left ?? 75));
-  HUD.forEach((d, i) => { const p = players[i]; d.style.visibility = p.on ? '' : 'hidden'; if (!p.on) return; d.style.setProperty('--c', ELS[p.el].c); d.classList.toggle('low', p.hp < 25); d.children[0].textContent = nameOf(p); d.children[1].firstElementChild.style.transform = `scaleX(${p.hp / 100})`; d.children[2].firstElementChild.style.transform = `scaleX(${p.en / 100})`; d.children[3].textContent = game === 'duel' ? '★'.repeat(p.wins) : p.ai ? `${F.level + 1} / 4` : ''; });
+  HUD.forEach((d, i) => { const p = players[i]; d.style.visibility = p.on ? '' : 'hidden'; if (!p.on) return; d.style.setProperty('--c', ELS[p.el].c); d.classList.toggle('low', p.hp < 25); d.children[0].textContent = nameOf(p); d.children[1].firstElementChild.style.transform = `scaleX(${p.hp / 100})`; d.children[2].firstElementChild.style.transform = `scaleX(${p.en / 100})`; d.children[3].firstElementChild.style.transform = `scaleX(${p.sup})`; d.classList.toggle('full', p.sup >= 1); d.children[4].textContent = p.sup >= 1 && !p.ai ? 'الخارقة واجدة!' : game === 'duel' ? '★'.repeat(p.wins) : p.ai ? `${F.level + 1} / 4` : ''; });
 }

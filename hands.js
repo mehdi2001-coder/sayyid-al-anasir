@@ -1,7 +1,7 @@
 // Camera + MediaPipe hand tracking. detect() gives hands in world units (y up, x 0..aspect).
 const Hands = (() => {
   const FILES = { wasm: ['mp/vision_wasm.wasm', 11153617], hand: ['mp/hand_landmarker.task', 7819105], pose: ['mp/pose_landmarker_lite.task', 5777746] };
-  const markers = {}; let set, lib, stream, last = -1, stamp = 0;
+  let seg, segCv, segG, maskPrev; const markers = {}; let set, lib, stream, last = -1, stamp = 0;
 
   async function grab(path, onBytes) {
     const r = await fetch(path); if (!r.ok) throw Error(path + ' ' + r.status);
@@ -48,6 +48,20 @@ const Hands = (() => {
       pose: up[0] && !up[1] && !up[2] && !up[3] && reach > .5 ? 'point' : n >= 2 ? 'open' : n === 0 ? 'fist' : '',
       tip: lm[8], dir: { x: dir.x / l, y: dir.y / l }, tips: [4, 8, 12, 16, 20].map(i => lm[i]) };
   }
+  // Cuts the people out of the picture, so elements can pass behind them. Small input keeps it quick on phones.
+  const MW = 256, MH = 144;
+  async function loadMask() {
+    if (seg || !set) return; const model = await grab('mp/selfie_segmenter.tflite', () => {});
+    segCv = document.createElement('canvas'); segCv.width = MW; segCv.height = MH; segG = segCv.getContext('2d', { willReadFrequently: true });
+    seg = await lib.ImageSegmenter.createFromOptions(set, { baseOptions: { modelAssetBuffer: model, delegate: 'CPU' }, runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false });
+  }
+  // Returns { data, w, h } with 0..255 per pixel in camera orientation, or null.
+  function mask(video) {
+    if (!seg || video.readyState < 2) return null;
+    segG.drawImage(video, 0, 0, MW, MH); let out = null; stamp = Math.max(stamp + 1, performance.now());
+    seg.segmentForVideo(segCv, stamp, res => { const m = res.confidenceMasks[0], a = m.getAsFloat32Array(); out = maskPrev && maskPrev.length === a.length ? maskPrev : (maskPrev = new Uint8Array(a.length)); for (let i = 0; i < a.length; i++) out[i] = out[i] * .3 + a[i] * 178.5; });
+    return out && { data: out, w: MW, h: MH };
+  }
   // Runs a tracker on the newest video frame; null = no new frame. Points come back in world units.
   function track(kind, video, asp, mirror) {
     const m = markers[kind]; if (!m || video.readyState < 2 || video.currentTime === last) return null;
@@ -59,5 +73,5 @@ const Hands = (() => {
     const t = track('hand', ...a); return t && t.pts.map((l, i) => read(l, t.res.handedness[i]?.[0]?.categoryName === 'Left' ? 'L' : 'R'));
   }
   const detectBodies = (...a) => track('pose', ...a)?.pts ?? null;
-  return { load, open, close, detect, detectBodies };
+  return { load, open, close, detect, detectBodies, loadMask, mask };
 })();

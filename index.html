@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>سيّد العناصر</title>
-<meta name="claude:search" content="A motion-controlled camera game in Moroccan Arabic about bending water, fire, earth and air. Players use bare hands up close, or their whole body: a two-person duel with health bars, a ladder of shadow opponents, a survival mode, a 60 second target game and free play. Punch to throw, hold an arm out for a jet, raise both arms for a stone, ice, fire or wind wall. Full-screen live video over a dusk lake start screen, with synthesised sound. An elemental fighting game similar to Avatar.">
+<meta name="claude:search" content="A motion-controlled camera game in Moroccan Arabic about bending water, fire, earth and air. Players use bare hands up close, or their whole body: a two-person duel with health bars, a ladder of shadow opponents, a survival mode, a 60 second target game and free play. Punch to throw, hold an arm out for a jet, raise both arms for a stone, ice, fire or wind wall, charge a super attack; elements pass behind and in front of the player. Full-screen live video over a dusk lake start screen, with synthesised sound. An elemental fighting game similar to Avatar.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap">
@@ -25,6 +25,7 @@ h1{font:400 clamp(44px,9vw,84px)/1.05 Lalezar,Tajawal,sans-serif;margin:0;text-s
 #foot{width:min(100%,820px);margin:0 auto;display:grid;gap:14px;text-align:center}
 #foot>div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 #go{background:var(--fire);color:#2a0d00;font-size:20px;min-height:58px;border-radius:29px;padding:0 32px}
+#nocam{background:none;text-decoration:underline;text-underline-offset:4px;font-weight:500;text-shadow:0 1px 6px #0c2a2c}
 #msg{margin:0;min-height:1.5em;text-shadow:0 1px 6px #0c2a2c}
 #bar{height:8px;border-radius:4px;background:#0c2a2caa;overflow:hidden;width:min(100%,360px);margin:0 auto}
 #bar i{display:block;height:100%;width:0;background:var(--fire)}
@@ -58,6 +59,7 @@ li b{color:var(--water)}
 .bar{height:18px;border-radius:9px;background:#0c2a2ccc;overflow:hidden;border:2px solid #fff6ea}
 .bar i{display:block;height:100%;width:100%;transform-origin:left;background:var(--c,#fff);transition:transform .12s linear}
 .bar.en{height:9px;margin-top:4px;border-width:0;width:64%}.side.r .bar.en{margin-left:auto}.bar.en i{background:#fff6ea}
+.bar.sup{height:9px;margin-top:4px;border-width:0;width:64%}.side.r .bar.sup{margin-left:auto}.bar.sup i{background:#ffd36b}.side.full .sup{outline:2px solid #ffd36b}
 .side.low .hp{border-color:#ff4b30}.side em{font:400 20px/1.2 Lalezar,sans-serif;font-style:normal;color:#ffd36b;min-height:1.2em;display:block}
 #ft{font:400 38px/1 Lalezar,Tajawal,sans-serif;min-width:52px;text-align:center}
 #banner{position:fixed;inset:0;margin:0;display:grid;place-content:center;text-align:center;font:400 clamp(56px,14vw,128px)/1.05 Lalezar,Tajawal,sans-serif;text-shadow:0 4px 0 #0c2a2c,0 0 30px #0c2a2c;pointer-events:none;padding:16px}
@@ -76,8 +78,9 @@ li b{color:var(--water)}
   <div id="foot">
     <div id="games" role="group" aria-label="اختار اللعبة"></div>
     <ul id="moves"></ul>
-    <div><button id="go">حل الكاميرا وابدا</button><button id="nocam">جرب بلا كاميرا</button><claude-share></claude-share></div>
+    <div><button id="go">حل الكاميرا وابدا</button><claude-share></claude-share></div>
     <div id="bar" hidden><i></i></div>
+    <div><button id="nocam">جرب بلا كاميرا</button></div>
     <p id="msg" role="status">الفيديو كيبقى فجهازك، ما كيتسجل ما كيتصيفط.</p>
   </div>
 </main>
@@ -89,12 +92,12 @@ li b{color:var(--water)}
     <div><button class="ic fs" id="fs1" aria-label="الشاشة كاملة" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button><button class="ic" id="flip" aria-label="بدل الكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 0 1 14-4l2 2M20 3v5h-5M20 14a8 8 0 0 1-14 4l-2-2M4 21v-5h5"/></svg></button><button class="ic" id="snd" aria-label="الصوت" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button><button class="ic" id="hlp" aria-label="الحركات">؟</button></div>
   </div>
   <p id="hint" role="status" hidden></p>
-  <div id="hud" dir="ltr" hidden><div class="side"><span dir="rtl"></span><div class="bar hp"><i></i></div><div class="bar en"><i></i></div><em></em></div><strong id="ft"></strong><div class="side r"><span dir="rtl"></span><div class="bar hp"><i></i></div><div class="bar en"><i></i></div><em></em></div></div>
+  <div id="hud" dir="ltr" hidden><div class="side"><span dir="rtl"></span><div class="bar hp"><i></i></div><div class="bar en"><i></i></div><div class="bar sup"><i></i></div><em dir="rtl"></em></div><strong id="ft"></strong><div class="side r"><span dir="rtl"></span><div class="bar hp"><i></i></div><div class="bar en"><i></i></div><div class="bar sup"><i></i></div><em dir="rtl"></em></div></div>
   <p id="banner" aria-live="assertive" hidden></p>
   <button id="ready" hidden>واجد، ابدا</button>
   <div class="ring" hidden></div><div class="ring" hidden></div>
   <div id="dock" dir="ltr"><div class="pick" data-hand="L"><span dir="rtl"></span><div></div></div><div class="pick" data-hand="R"><span dir="rtl"></span><div></div></div></div>
-  <div id="help" hidden><ul></ul><button id="hx">فهمت</button></div>
+  <div id="help" hidden><ul></ul><button id="lay" aria-pressed="true"></button><button id="hx">فهمت</button></div>
   <div id="end" hidden><h2 id="res"></h2><p id="best"></p><button id="again">عاود</button><button id="free">لعب حر</button></div>
 </div>
 <script src="render.js"></script>
@@ -102,5 +105,6 @@ li b{color:var(--water)}
 <script src="sound.js"></script>
 <script src="game.js"></script>
 <script src="body.js"></script>
+<script src="super.js"></script>
 </body>
 </html>

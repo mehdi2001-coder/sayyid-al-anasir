@@ -39,3 +39,8 @@ Video is processed on the device. It is not recorded or uploaded.
 ## Third-party
 
 `mp/` contains [MediaPipe](https://github.com/google-ai-edge/mediapipe) by Google, under the Apache License 2.0 (see `mp/LICENSE.txt`). Fonts (Lalezar, Tajawal) load from Google Fonts.
+
+## الجديد: العناصر حدا جسمك
+- العناصر كيدورو من ورا اللاعب ومن قدامو (`super.js`، `render.js`)، بنموذج `mp/selfie_segmenter.tflite` ديال MediaPipe.
+- كل عنصر عندو ضربة خارقة: تسونامي، تنين النار، زلزال، إعصار.
+- الروح كتبان على الجسم، والضربات كيخليو الأثر ديالهم.

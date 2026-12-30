@@ -344,7 +344,7 @@ function stepRun(dt, W, H, D) {
     if (t.kind === 'cloud') { H.push(t.x - .03, t.y, .05, .5 * t.hp * dt * 9, 0, 0, 1, t.x + .03, t.y + .01, .055, .5 * t.hp * dt * 9, 0, 0, 1); hit = dt * m(2) * .10; }
     if (t.kind === 'earth') { D.push(t.x, t.y, .055, T * .3, 0, t.seed, 1); for (const q of rocks) if (Math.hypot(q.x - t.x, q.y - t.y) < q.r + .055) { const v = Math.hypot(q.vx, q.vy); if (v > .5) { hit += q.r * v * 9; dust(q.x, q.y, 3); q.vx *= -.4; q.vy *= -.4; if (q.r > .034 && q.h < 0) q.dead = true; } } }
     t.hp -= Math.min(hit, 1);
-    if (t.hp <= 0) { run.n++; $('pts').textContent = run.n; if (t.kind === 'earth') { dust(t.x, t.y, 20, .7); for (let k = 0; k < 6; k++) rock(t.x, t.y, rnd(-.8, .8), rnd(-.3, .9), rnd(.014, .026)); sfx('crack'); } else puff(t.x, t.y, 20); sfx('point', t.x); run.t[i] = null; run.wait[i] = .5; }
+    if (t.hp <= 0) { run.n++; $('pts').textContent = run.n; if (t.kind === 'earth') { dust(t.x, t.y, 20, .7); for (let k = 0; k < 6; k++) rock(t.x, t.y, rnd(-.8, .8), rnd(-.3, .9), rnd(.014, .026)); sfx('crack'); } else puff(t.x, t.y, 20); sfx('point', t.x); two.forEach(h => { solo.sup = Math.min(1, solo.sup + .07); }); run.t[i] = null; run.wait[i] = .5; }
     else if (t.left < 0) { run.t[i] = null; run.wait[i] = .3; }
     const r = rings[i]; r.hidden = !run.t[i]; r.style.transform = `translate(${t.x / R.aspect() * innerWidth}px,${(1 - t.y) * innerHeight}px) rotate(${T * 40}deg)`; r.style.borderColor = ELS[t.need].c;
   }
@@ -379,14 +379,19 @@ const fake = (x, y, pose, size = .15, hand = 'R') => ({ hand, x, y, size, side: 
 const demo = () => { const A = R.aspect(), w = Math.min(.42, A * .27); return [-1, 1].map(s => fake(A / 2 + s * w + Math.sin(T * .8 + s) * .05, .56 + Math.sin(T * 1.1 + s * 1.4) * .05, 'open', .17, s < 0 ? 'L' : 'R')); };
 
 // ---------- main loop ----------
-let hintUntil = 0, idle = 0; const heat = [], wat = [], stone = [], balls = new Float32Array(16);
+let slow = 0, shake = 0, lag = 0, layersOn = true, maskNow = false, spot = null; // slow motion, camera shake, whether people are cut out, where the player stands in hand play
+let hintUntil = 0, idle = 0; const heat = [], heatB = [], wat = [], stone = [], rear = [], balls = new Float32Array(16);
 function say(s, sec) { $('hint').textContent = s; $('hint').hidden = false; hintUntil = T + sec; }
 function frame(ms) {
-  requestAnimationFrame(frame); const real = Math.min(.1, (ms - prevT) / 1000 || .016); prevT = ms; if (document.hidden) return; T += real;
-  let fresh = false;
+  requestAnimationFrame(frame); let real = Math.min(.1, (ms - prevT) / 1000 || .016); prevT = ms; if (document.hidden) return; const wall = real; slow = Math.max(0, slow - wall); shake *= Math.exp(-wall * 5); if (slow) real *= .35; T += real;
+  let fresh = false, mask;
   if (source === 'camera') {
     let o = null; try { o = Hands[isBody() ? 'detectBodies' : 'detect'](video, R.aspect(), facing === 'user'); } catch (e) { console.error(e); }
-    if (o) { fresh = true; isBody() ? feedBodies(o) : feed(o, real); }
+    if (o) { fresh = true; isBody() ? feedBodies(o) : feed(o, real);
+      if (layersOn) { try { mask = Hands.mask(video) || undefined; } catch (e) { console.warn(e); layersOn = false; } if (mask) { maskNow = true; if (!isBody()) spot = findSpot(mask); } }
+      // Too slow on this device: drop the cut-out rather than the fun
+      lag = wall > .055 && layersOn && maskNow ? lag + wall : Math.max(0, lag - wall); if (lag > 5) { layersOn = false; lag = 0; paintLayers(); }
+    }
   } else { fresh = sceneFresh; sceneFresh = false; feed(state === 'start' ? demo() : [...ptr.values()].slice(0, 2).map(p => fake(p.x, p.y, jet ? 'point' : p.down ? 'fist' : 'open', .15, p.hand || 'R')), real); }
   if (isBody()) stepFight(real); else if (state === 'play') {
     idle = hands.some(h => h.on) ? 0 : idle + real;
@@ -394,20 +399,23 @@ function frame(ms) {
   }
   wat.length = heat.length = 0; const n = Math.ceil(real / .017), dt = real / n;
   for (let i = 0; i < n; i++) { wat.length = 0; stone.length = 0; stepHands(dt); buildGrid(); stepWater(dt, wat); stepFire(dt, heat); stepAir(dt, heat); stepEarth(dt, heat); stepWalls(dt); stepBodies(dt); stepRun(dt, wat, heat, stone); }
+  heatB.length = rear.length = 0; stepSupers(real, wat, heat, heatB, stone, rear); if (state === 'play') auras(real, wat, heat, heatB, stone, rear);
   for (const q of rocks) stone.push(q.x, q.y, q.r, q.rot, q.heat, q.ice ? -q.seed : q.seed, q.pin ? 1 : Math.min(1, q.life));
   hands.forEach((h, i) => balls.set(h.on && (h.el === 'fire' || h.el === 'air') && h.pose !== 'point' ? [h.bx, h.by, h.br * 1.1, h.mass] : [0, 0, .001, 0], i * 4));
   ambient();
-  const cam = source === 'camera' && video.videoWidth;
-  R.draw({ src: cam ? video : scene, sw: cam ? video.videoWidth : 1600, sh: cam ? video.videoHeight : 1000, fresh, fig: isBody() ? drawFigures() : null, mirror: cam && facing === 'user', dim: cam ? .84 : 1, water: wat, heat, stone, wind, balls, pool, level, dt: real, t: T });
+  const cam = source === 'camera' && video.videoWidth; if (!layersOn || !cam) { maskNow = false; mask = false; }
+  canvas.style.transform = shake > .002 ? `translate(${rnd(-1, 1) * shake * 40}px,${rnd(-1, 1) * shake * 40}px) scale(${1 + shake * .1})` : '';
+  R.draw({ src: cam ? video : scene, sw: cam ? video.videoWidth : 1600, sh: cam ? video.videoHeight : 1000, fresh, fig: isBody() ? drawFigures() : null, mirror: cam && facing === 'user', dim: cam ? .84 : 1, water: wat, heat, heatB, stone: rear.concat(stone), mask, layers: layersOn, life: lives(), wind, balls, pool: swell(), level, dt: real, t: T });
 }
 
 // ---------- screens ----------
 const msg = s => $('msg').textContent = s;
-function enter(src) { source = src; state = 'play'; sceneFresh = true; $('start').hidden = true; $('play').hidden = false; hands.forEach(h => { letGo(h); h.on = false; h.o = -1; }); $('flip').hidden = src !== 'camera'; idle = 0;
+function enter(src) { source = src; state = 'play'; sceneFresh = true; $('start').hidden = true; $('play').hidden = false; hands.forEach(h => { letGo(h); h.on = false; h.o = -1; }); supers = []; solo.sup = 0; spot = null; slow = shake = 0; $('flip').hidden = src !== 'camera'; idle = 0;
   const b = BODY.includes(game); $('chal').hidden = b; Sound.music(b ? .32 : .2); document.querySelector('[data-hand=R]').hidden = b && game !== 'duel'; paint();
   if (b) return setupFight(); $('dock').hidden = false; if (game === 'targets') return startRun();
   say(src === 'camera' ? 'حل يدك قدام الكاميرا' : 'حرك باش تهز، ورك باش تزير، المسافة للشعاع', 5); }
 function leave() { stopRun(); endFight(); Hands.close(); video.srcObject = null; source = 'scene'; state = 'start'; Sound.music(0); hands.forEach(h => { letGo(h); h.on = false; h.o = -1; }); sceneFresh = true; ptr.clear(); $('play').hidden = true; $('end').hidden = $('help').hidden = true; $('start').hidden = false; }
+function paintLayers() { $('lay').textContent = `العناصر من وراك: ${layersOn ? 'شاعلة' : 'طافية'}`; $('lay').setAttribute('aria-pressed', layersOn); }
 function paint() { document.querySelectorAll('.pick').forEach(d => { const k = d.dataset.hand; d.querySelector('span').textContent = `${BODY.includes(game) && state === 'play' ? (game !== 'duel' ? 'العنصر ديالك' : k === 'R' ? 'اللاعب اليمن' : 'اللاعب اليسر') : k === 'R' ? 'اليد اليمنى' : 'اليد اليسرى'}: ${ELS[elements[k]].n}`; d.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.el === elements[k])); }); }
 const flag = v => { try { return v === undefined ? sessionStorage.getItem('bend-asked') : v ? sessionStorage.setItem('bend-asked', 1) : sessionStorage.removeItem('bend-asked'); } catch {} };
 if (flag()) { flag(0); $('go').textContent = 'الكاميرا واجدة، ابدا'; msg('إلا عطيتي الإذن، ورك مرة أخرى باش تبدا.'); }
@@ -418,7 +426,8 @@ $('go').onclick = async () => {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(Error(), { name: 'NotFoundError' });
     flag(1); await Hands.open(video, facing); flag(0);
     $('bar').hidden = false; msg('كنوجدو تتبع اليدين، غير المرة الأولى اللي كتعطل...');
-    await Hands.load(BODY.includes(game) ? 'pose' : 'hand', p => $('bar').firstElementChild.style.width = p * 100 + '%');
+    const cut = () => layersOn && Hands.loadMask().catch(e => { console.warn(e); layersOn = false; paintLayers(); });
+    await Hands.load(BODY.includes(game) ? 'pose' : 'hand', p => $('bar').firstElementChild.style.width = p * 100 + '%'); await cut();
     enter('camera'); msg('الفيديو كيبقى فجهازك، ما كيتسجل ما كيتصيفط.');
   } catch (e) {
     console.error(e); Hands.close();
@@ -439,10 +448,12 @@ $('chal').onclick = () => run ? stopRun() : startRun(); $('again').onclick = () 
 $('ready').onclick = () => readyFight();
 const GAMES = { free: ['لعب حر', 'قدام الكاميرا بيديك'], targets: ['60 ثانية', 'ضرب الأهداف بيديك'], duel: ['قتال بجوج', 'جوج لاعبين، الجسم كامل'], shadow: ['ضد الخيال', 'أربعة ديال الخصوم'], survive: ['الصمود', 'تفادى وصد الضربات'] };
 $('games').innerHTML = Object.entries(GAMES).map(([k, [a, b]]) => `<button data-g="${k}" aria-pressed="false"><b>${a}</b><small>${b}</small></button>`).join('');
-function pickGame(g) { game = g; const b = BODY.includes(g); $('moves').innerHTML = li(b ? FIGHT_MOVES : MOVES); $('help').firstElementChild.innerHTML = li(b ? FIGHT_MOVES : MOVES) + li(MIX); $('nocam').hidden = b;
+function pickGame(g) { game = g; const b = BODY.includes(g); $('moves').innerHTML = li(b ? FIGHT_MOVES : MOVES); $('help').firstElementChild.innerHTML = li(b ? FIGHT_MOVES : MOVES) + li(b ? SUPER_BODY : SUPER_HAND) + li(MIX); $('nocam').hidden = b;
   document.querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', x.dataset.g === g)); try { localStorage.setItem('bend-game', g); } catch {} }
 $('games').onclick = e => { const b = e.target.closest('[data-g]'); if (b) { audio(); pickGame(b.dataset.g); } };
-$('hlp').onclick = () => $('help').hidden = false; $('hx').onclick = () => $('help').hidden = true;
+$('hlp').onclick = () => $('help').hidden = false; $('lay').onclick = async () => { layersOn = !layersOn; lag = -20; paintLayers(); try { localStorage.setItem('bend-layers', layersOn ? 1 : 0); } catch {} if (layersOn && source === 'camera') try { await Hands.loadMask(); } catch (e) { layersOn = false; paintLayers(); } };
+try { layersOn = localStorage.getItem('bend-layers') !== '0'; } catch {} paintLayers();
+$('hx').onclick = () => $('help').hidden = true;
 $('snd').onclick = () => { const sound = Sound.toggle(); $('snd').setAttribute('aria-pressed', sound); $('waves').style.display = sound ? '' : 'none'; };
 $('flip').onclick = async () => { const old = facing; facing = old === 'user' ? 'environment' : 'user'; try { await Hands.open(video, facing); } catch { facing = old; try { await Hands.open(video, old); } catch { leave(); } } };
 document.querySelectorAll('.pick').forEach(d => d.onclick = e => { const b = e.target.closest('[data-el]'); if (!b) return; elements[d.dataset.hand] = b.dataset.el; try { localStorage.setItem('bend-els', JSON.stringify(elements)); } catch {} if (run) run.t = [null, null]; paint(); });
